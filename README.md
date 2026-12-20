@@ -8,4 +8,5 @@
 
 **Resources Used:**
 - https://d3js.org/d3-scale-chromatic/categorical
-- 
+- https://altair-viz.github.io/user_guide/transform/fold.html
+- https://d3js.org/d3-selection/modifying
