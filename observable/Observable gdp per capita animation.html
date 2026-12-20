@@ -1,0 +1,176 @@
+<!doctype html>
+<notebook theme="air">
+  <title>Data Viz Project</title>
+  <script id="1" type="text/markdown">
+    # Data Viz Project
+  </script>
+  <script id="2" type="application/vnd.observable.javascript" pinned="">
+    data = FileAttachment("GDP.csv").csv()
+  </script>
+  <script id="3" type="application/vnd.observable.javascript" pinned="">
+    data
+  </script>
+  <script id="4" type="application/vnd.observable.javascript" pinned="">
+    Inputs.table(data)
+  </script>
+  <script id="5" type="application/vnd.observable.javascript" pinned="">
+    data.columns
+  </script>
+  <script id="6" type="application/vnd.observable.javascript" pinned="">
+    data.length
+  </script>
+  <script id="7" type="application/vnd.observable.javascript" pinned="">
+    data.filter(d => Object.values(d).some(value => value==null || value==""))
+  </script>
+  <script id="9" type="application/vnd.observable.javascript" pinned="">
+    data.map(d=>({
+      country: d["Country Name"],
+      missingYears: data.columns.slice(2).filter(year=>d[year]==null || d[year]==="")
+    })).filter(d=>d.missingYears.length>0)
+  </script>
+  <script id="28" type="application/vnd.observable.javascript" pinned="">
+    remove = ["High income", "North America", "OECD members", "Post-demographic dividend", "Euro area"]
+  </script>
+  <script id="10" type="application/vnd.observable.javascript" pinned="">
+    function topCountries(year, n){
+      let official = data.filter(d => d[year] != null && !remove.includes(d["Country Name"]));
+      let sort = official.sort((a,b) => b[year] - a[year]);
+      let topn=sort.slice(0, n);
+      return topn;
+    }
+  </script>
+  <script id="19" type="application/vnd.observable.javascript" pinned="">
+    import {Scrubber} from "@mbostock/scrubber"
+  </script>
+  <script id="20" type="application/vnd.observable.javascript" pinned="">
+    viewof raceYear = Scrubber(d3.range(1960, 2022), {
+        delay: 450,
+        loop: false,
+        autoplay: false
+      })
+  </script>
+  <script id="21" type="application/vnd.observable.javascript" pinned="">
+    viewof n = Inputs.select([10, 15, 20], {
+      label: "Number of top countries",
+      value: 10
+    })
+  </script>
+  <script id="25" type="application/vnd.observable.javascript" pinned="">
+    race = {
+      const svg = d3.create("svg")
+        .attr("width", 1100)
+        .style("font", "12px Arial");
+
+      const maxGDP = d3.max(d3.range(1960, 2022), year => d3.max(topCountries(year, 1), d => Number(d[year])));
+
+      const x = d3.scaleLinear()
+        .domain([0, maxGDP])
+        .range([10, 750]);
+
+      const y = d3.scaleBand()
+        .padding(0.1);
+
+      svg.append("g")
+        .attr("transform", "translate(0, 40)")
+        .call(d3.axisTop(x)
+             .ticks(5)
+             .tickFormat(d3.format("$,.0f")));
+
+      const bars = svg.append("g");
+
+      const labels = svg.append("g");
+
+      const ticker = svg.append("text")
+        .attr("x", 1080)
+        .attr("y", 30)
+        .attr("text-anchor", "end")
+        .style("font", "bold 30px Arial");
+
+      const headline = svg.append("text")
+        .attr("x", 10)
+        .attr("y", 18)
+        .style("font", "bold 16px Arial");
+
+      function update(year, n) {
+        const ranked = topCountries(year, n);
+        const height = 70 + n *40;
+        svg.attr("height", height)
+        y.domain(d3.range(n+1))
+          .range([45, height]);
+        ticker.text(year);
+
+        const leader = ranked[0];
+        const previous = year === 1960 ? leader : topCountries(year-1,1)[0];
+
+        if(leader && previous && leader['Country Code'] !== previous["Country Code"]) {
+          headline.text(leader["Country Name"] + " takes the lead");
+        }
+        else {
+          headline.text("")
+        }
+
+        bars.selectAll("rect")
+          .data(ranked, d => d["Country Code"])
+          .join(
+            enter => enter.append("rect")
+              .attr("x", x(0))
+              .attr("y", y(n))
+              .attr("width", 0),
+
+            update => update,
+
+            exit => exit.transition()
+              .duration(300)
+              .attr("y", y(n))
+              .attr("opacity", 0)
+              .remove()
+          )
+          .attr("height", y.bandwidth())
+          .attr("fill", d => raceColor(d["Country Code"]))
+          .attr("stroke", (d, i) => i === 0 ? "black": "none")
+          .attr("stroke-width", 2)
+          .attr("opacity", 1)
+          .transition()
+          .duration(300)
+          .ease(d3.easeLinear)
+          .attr("y", (d, i) => y(i))
+          .attr("width", d => x(d[year])-x(0));
+
+        labels.selectAll("text")
+          .data(ranked, d => d["Country Code"])
+          .join(
+            enter => enter.append("text")
+              .attr("x", x(0))
+              .attr("y", y(n))
+              .attr("dy", "0.35em"),
+            update => update,
+
+            exit => exit.transition()
+              .duration(300)
+              .attr("y", y(n))
+              .attr("opacity", 0)
+              .remove()
+          )
+          .attr("opacity", 1)
+          .text(d => d["Country Name"] + " " + d3.format("$,.0f")(d[year]))
+          .transition()
+          .duration(340)
+          .ease(d3.easeLinear)
+          .attr("x", d => x(d[year]) + 6)
+          .attr("y", (d, i) => y(i) + y.bandwidth()/2);
+      }
+      return Object.assign(svg.node(), {update});
+    }
+  </script>
+  <script id="24" type="application/vnd.observable.javascript" pinned="">
+    raceColor = d3.scaleOrdinal([
+      ...d3.schemeTableau10,
+      ...d3.schemeSet2,
+      ...d3.schemeDark2,
+      ...d3.schemePaired
+    ])
+  </script>
+  <script id="27" type="application/vnd.observable.javascript" pinned="">
+    race.update(raceYear, n)
+  </script>
+</notebook>
